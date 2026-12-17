@@ -17,16 +17,16 @@ all of its features.
 :ID:       c2d428fd-57c7-41d2-8b24-ccb829544fa2
 :END:
 #+NAME: syntax-table
-| Syntax                   | Meaning                     | Example                          | AST          | Parsed |
-|--------------------------+-----------------------------+----------------------------------+--------------+--------|
-| * Headings               |                             |                                  |              |        |
-|--------------------------+-----------------------------+----------------------------------+--------------+--------|
-| ~*~                      | Heading 1                   | ~* Hello~                        | ~H1~         | TODO   |
-| ~**~                     | Heading 2                   | ~** Hello~                       | ~H2~         | TODO   |
-| ~***~                    | Heading 3(and so on)        | ~*** Hello~                      | ~H3~         | TODO   |
+| Syntax                   | Meaning                     | Example                          | AST          | Status    |
+|--------------------------+-----------------------------+----------------------------------+--------------+-----------|
+| * Headings               |                             |                                  |              |           |
+|--------------------------+-----------------------------+----------------------------------+--------------+-----------|
+| ~*~                      | Heading 1                   | ~* Hello~                        | ~heading~    | Supported |
+| ~**~                     | Heading 2                   | ~** Hello~                       | ~heading~    | Supported |
+| ~***~                    | Heading 3(and so on)        | ~*** Hello~                      | ~heading~    | Supported |
 | ~* TODO~                 | TODO Keyword                | ~* TODO Buy milk~                | ~TODO~       | TODO   |
 | ~:tag:~                  | Tags                        | ~* Hello :work:~                 | ~Tags~       | TODO   |
-|--------------------------+-----------------------------+----------------------------------+--------------+--------|
+|--------------------------+-----------------------------+----------------------------------+--------------+-----------|
 | * Lists                  |                             |                                  |              |        |
 |--------------------------+-----------------------------+----------------------------------+--------------+--------|
 | ~+~, ~-~, ~*~            | Unordered list              | ~+ item~                         | ~UList/Item~ | TODO   |
@@ -36,8 +36,8 @@ all of its features.
 | ~- [-]~                  | Checkbox partial            | ~- [-] Buy~                      | ~Chk/Part~   | TODO   |
 | ~- [X]~                  | Checkbox done               | ~- [X] Buy~                      | ~Chk/Done~   | TODO   |
 |--------------------------+-----------------------------+----------------------------------+--------------+--------|
-| * Inline Markup          |                             |                                  |              |        |
-|--------------------------+-----------------------------+----------------------------------+--------------+--------|
+| * Inline Markup (TODO)   |                             |                                  |              |           |
+|--------------------------+-----------------------------+----------------------------------+--------------+-----------|
 | ~*text*~                 | *Bold*                      | ~*hello*~                        | ~Bold~       | TODO   |
 | ~/text/~                 | /Italic/                    | ~/hello/~                        | ~Italic~     | TODO   |
 | ~_text_~                 | _Underline_                 | ~_hello_~                        | ~Underline~  | TODO   |
@@ -45,27 +45,28 @@ all of its features.
 | ~text~                   | ~Code (monospace)~          | =~x=1~=                          | ~Code~       | TODO   |
 | =text=                   | =Verbatim (literal)=        | ~=C-c C-x C-v=~                  | ~Verbatim~   | TODO   |
 | ~$text$~                 | Inline $\LaTeX{}$           | ~$\mathrm{3x^2 \in \mathbb{R}}$~ | ~ILatex~     | TODO   |
-| blank line               | Paragraph boundary          |                                  | ~Paragraph~  | TODO   |
-|--------------------------+-----------------------------+----------------------------------+--------------+--------|
-| * Blocks                 |                             |                                  |              |        |
-|--------------------------+-----------------------------+----------------------------------+--------------+--------|
+| Blank line               | Paragraph boundary          |                                  | ~paragraph~  | Supported |
+| Ordinary text            | Paragraph                   | ~A line of text~                 | ~paragraph~  | Supported |
+|--------------------------+-----------------------------+----------------------------------+--------------+-----------|
+| * Blocks (TODO)          |                             |                                  |              |           |
+|--------------------------+-----------------------------+----------------------------------+--------------+-----------|
 | ~#+BEGIN_SRC~            | Source code block           | ~#+BEGIN_SRC~ $\dots$            | ~SrcBlock~   | TODO   | 
 | ~#BEGIN_EXAMPLE~         | Example block               | ~#+BEGIN_EXAMPLE~ $\dots$        | ~ExBlock~    | TODO   |
 | ~#+BEGIN_QUOTE~          | Quote block                 | ~#+BEGIN_QUOTE~ $\dots$          | ~QuoteBlock~ | TODO   |
 | ~$$text$$~ or ~\[text\]~ | $\LaTeX{}$ Block            | ~$$\mathrm{3x^2 \in R}$$~        | ~Latex~      | TODO   |
-|--------------------------+-----------------------------+----------------------------------+--------------+--------|
-| * Links & Tables         |                             |                                  |              |        |
-|--------------------------+-----------------------------+----------------------------------+--------------+--------|
+|--------------------------+-----------------------------+----------------------------------+--------------+-----------|
+| * Links & Tables (TODO)  |                             |                                  |              |           |
+|--------------------------+-----------------------------+----------------------------------+--------------+-----------|
 | ~[[url][desc]]~          | Link with desc              | ~[[https://org][Org]]~           | ~Link~       | TODO   |
 | ~[[url]]~                | Link no desc                | ~[[file:notes.org]]~             | ~Link~       | TODO   |
 | ~[fn:1]~                 | Footnote ref                | ~See this[fn:1]~                 | ~FnRef~      | TODO   |
 | ~[fn:1] Text~            | Footnote def                | ~[fn:1] The note~                | ~FnDef~      | TODO   |
 | ~\vert a \vert b \vert~  | Table row                   | ~\vert 1 \vert 2 \vert~          | ~Table/Row~  | TODO   |
 | ~\vert---+---\vert~      | Table rule                  | ~\vert---+---\vert~              | ~Table/HR~   | TODO   |
-|--------------------------+-----------------------------+----------------------------------+--------------+--------|
-| * Metadata & Misc        |                             |                                  |              |        |
-|--------------------------+-----------------------------+----------------------------------+--------------+--------|
-| ~#+key:~                 | Metadata(title, email, etc) | ~#+title: Plum~                  | ~Meta~       | TODO   |
+|--------------------------+-----------------------------+----------------------------------+--------------+-----------|
+| * Metadata & Misc        |                             |                                  |              |           |
+|--------------------------+-----------------------------+----------------------------------+--------------+-----------|
+| ~#+KEY: value~           | Metadata directive          | ~#+title: Plum~                  | ~metadata~   | Supported |
 | ~SCHEDULED:~             | Planning                    | ~SCHEDULED: <2023-10-27>~        | ~Plan/Sched~ | TODO   |
 | ~DEADLINE:~              | Planning                    | ~DEADLINE: <2023-10-30>~         | ~Plan/Dead~  | TODO   |
 | ~<2023-10-27 Fri>~       | Active timestamp            | ~<2023-10-27 Fri>~               | ~Time/Act~   | TODO   |
@@ -93,7 +94,8 @@ For example for this org file:
      Yep another text
 #+END_SRC
 
-This parser will generate an /AST/ that looks something like this:
+The following is an illustrative future AST. Inline markup and lists in
+this example are still TODO and are not produced by the current parser:
 
 #+BEGIN_SRC scheme :tangle no
 (Org
@@ -251,11 +253,42 @@ paragraph ::= inline+
 
 * Parser implementation
 :PROPERTIES:
-:header-args:scheme: :exports both :tangle ../lib/parser.scm :noweb yes :mkdirp yes
+:header-args:scheme: :exports both :tangle ../lib/plum/parser.scm :noweb yes :mkdirp yes
 :ID:       10c5332b-6886-481b-983b-816c6bcfa364
 :END:
 You can find the implementation and design of this parser, and a little about related things here.
-** Header and module export
+
+** Minimal grammar / data contract
+:PROPERTIES:
+:ID:       d7f3a1e2-9c4b-4a7e-8f1a-5d5e9f2c1a8b
+:END:
+The parser accepts Org text as a string and returns an alist with the
+keys =metadata=, =ast=, and =diagnostics=.
+
+- =metadata= is an ordered alist of =(lowercase-key . trimmed-value)=
+  pairs from valid =#+KEY: value= lines. Duplicate keys are preserved.
+- =ast= contains =(heading DEPTH TITLE LINE CHILDREN)= and
+  =(paragraph TEXT START-LINE END-LINE)= nodes.
+- =diagnostics= contains =(diagnostic LINE COLUMN SEVERITY MESSAGE)=
+  entries. Line and column numbers are 1-based.
+
+The initial grammar is deliberately small:
+
+#+begin_example
+document   ::= (metadata | blank | heading | paragraph)*
+metadata   ::= "#+" [A-Za-z][A-Za-z0-9_-]* ":" value
+heading    ::= "*"+ horizontal-space+ nonempty-title
+paragraph  ::= ordinary-line ("\n" ordinary-line)*
+blank      ::= horizontal-space*
+#+end_example
+
+Valid metadata lines and malformed =#+= directives are omitted from the
+AST and end the current paragraph. Malformed directives produce an
+=error= diagnostic at column 1. Headings nest beneath the nearest
+preceding heading of lower depth. Syntax marked TODO in the table is not
+parsed yet.
+
+** Header and module export**
 :PROPERTIES:
 :ID:       8a29f937-750a-4599-a6e9-01166c1ecc81
 :END:
@@ -265,12 +298,170 @@ functions.
 #+BEGIN_SRC scheme
 <<scm-header>>
 (define-module (plum parser)
+  #:use-module (plum stream)
   #:export (parse))
 #+END_SRC
 
-#+RESULTS:
+#+BEGIN_SRC scheme
+(define (horizontal-space? char)
+  (or (char=? char #\space) (char=? char #\tab)))
 
-** Inline parser
+(define (ascii-letter? char)
+  (or (and (char<=? #\a char) (char<=? char #\z))
+      (and (char<=? #\A char) (char<=? char #\Z))))
+
+(define (ascii-digit? char)
+  (and (char<=? #\0 char) (char<=? char #\9)))
+
+(define (trim-horizontal text)
+  (let ((length (string-length text)))
+    (let left ((start 0))
+      (if (and (< start length)
+               (horizontal-space? (string-ref text start)))
+          (left (+ start 1))
+          (let right ((end length))
+            (if (and (> end start)
+                     (horizontal-space? (string-ref text (- end 1))))
+                (right (- end 1))
+                (substring text start end)))))))
+
+(define (directive-line? text)
+  (and (>= (string-length text) 2)
+       (char=? (string-ref text 0) #\#)
+       (char=? (string-ref text 1) #\+)))
+
+(define (directive-info text)
+  (if (not (directive-line? text))
+      #f
+      (let* ((length (string-length text))
+             (start 2)
+             (first-end
+              (let loop ((index start))
+                (if (and (< index length)
+                         (ascii-letter? (string-ref text index)))
+                    (loop (+ index 1))
+                    index))))
+        (if (= first-end start)
+            'malformed
+            (let ((end
+                   (let loop ((index first-end))
+                     (if (and (< index length)
+                              (let ((char (string-ref text index)))
+                                (or (ascii-letter? char)
+                                    (ascii-digit? char)
+                                    (char=? char #\_)
+                                    (char=? char #\-))))
+                         (loop (+ index 1))
+                         index))))
+              (if (or (= end length)
+                      (not (char=? (string-ref text end) #\:)))
+                  'malformed
+                  (cons (string-downcase (substring text start end))
+                        (trim-horizontal
+                         (substring text (+ end 1) length)))))))))
+
+(define (heading-info text)
+  (let ((length (string-length text)))
+    (let stars ((index 0))
+      (if (and (< index length)
+               (char=? (string-ref text index) #\*))
+          (stars (+ index 1))
+          (if (or (= index 0)
+                  (= index length)
+                  (not (horizontal-space? (string-ref text index))))
+              #f
+              (let title-start ((position index))
+                (if (and (< position length)
+                         (horizontal-space? (string-ref text position)))
+                    (title-start (+ position 1))
+                    (let ((title
+                           (trim-horizontal
+                            (substring text position length))))
+                      (and (> (string-length title) 0)
+                           (list index title))))))))))
+
+(define (blank-line? text)
+  (let loop ((index 0))
+    (or (= index (string-length text))
+        (and (horizontal-space? (string-ref text index))
+             (loop (+ index 1))))))
+
+(define (join-lines lines)
+  (if (null? lines)
+      ""
+      (let loop ((rest (cdr lines))
+                 (result (car lines)))
+        (if (null? rest)
+            result
+            (loop (cdr rest)
+                  (string-append result "\n" (car rest)))))))
+
+(define (parse-level lines parent-depth)
+  (let loop ((remaining lines) (nodes '()))
+    (if (null? remaining)
+        (list (reverse nodes) '())
+        (let* ((line (car remaining))
+               (text (cdr line))
+               (heading (heading-info text))
+               (directive (directive-info text)))
+          (cond
+           ((and heading (<= (car heading) parent-depth))
+            (list (reverse nodes) remaining))
+           (heading
+            (let* ((children-result
+                    (parse-level (cdr remaining) (car heading)))
+                   (node (list 'heading
+                               (car heading)
+                               (cadr heading)
+                               (car line)
+                               (car children-result))))
+              (loop (cadr children-result) (cons node nodes))))
+           ((or (blank-line? text) directive)
+            (loop (cdr remaining) nodes))
+           (else
+            (let collect ((rest remaining)
+                          (parts '())
+                          (end-line 0))
+              (if (or (null? rest)
+                      (blank-line? (cdar rest))
+                      (directive-line? (cdar rest))
+                      (heading-info (cdar rest)))
+                  (let ((paragraph
+                         (list 'paragraph
+                               (join-lines (reverse parts))
+                               (caar remaining)
+                               end-line)))
+                    (loop rest (cons paragraph nodes)))
+                  (collect (cdr rest)
+                           (cons (cdar rest) parts)
+                           (caar rest))))))))))
+
+(define (parse text)
+  (let* ((lines (string->lines text))
+         (metadata '())
+         (diagnostics '()))
+    (for-each
+     (lambda (line)
+       (let ((info (directive-info (cdr line))))
+         (cond
+          ((eq? info 'malformed)
+           (set! diagnostics
+                 (cons (list 'diagnostic
+                             (car line)
+                             1
+                             "error"
+                             "malformed metadata directive")
+                       diagnostics)))
+          (info
+           (set! metadata (cons info metadata))))))
+     lines)
+    (let ((parsed (parse-level lines 0)))
+      (list (cons 'metadata (reverse metadata))
+            (cons 'ast (car parsed))
+            (cons 'diagnostics (reverse diagnostics))))))
+#+END_SRC
+
+** Inline parser (TODO)
 :PROPERTIES:
 :ID:       62803f99-567c-44b8-97b3-e8a7ffe0426f
 :END:
@@ -279,6 +470,8 @@ functions.
 :ID:       1f7b2a73-c487-4f1d-980f-9156e9f1514e
 :END:
 An /inline/ /grammar/ contains a few kinds of /syntax/ markers defined in the [[syntax-table][syntax table]].
+Inline markup is not implemented in the initial parser; the following
+grammar remains a TODO design note.
 #+BEGIN_SRC text :tangle no
 inline ::= bold
          | italic
@@ -308,7 +501,7 @@ text represents ordinary text that does not begin an inline markup construct.
 :ID:       2e62f182-c384-430e-b261-a9f21459660e
 :END:
 
-** Block parser
+** Block parser (TODO)
 *** Block grammar
 :PROPERTIES:
 :ID:       2ecad529-032b-4cdc-9af6-194461665fd1

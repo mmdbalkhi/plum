@@ -1,0 +1,33 @@
+#+title: AI Task Orchestration
+#+INCLUDE: _header.org :only-contents t
+
+AI use is strongly discouraged under the rules in =CONTRIBUITING.org=.
+Delegation does not lower that bar: a contributor must understand and be
+able to explain every generated change. AI use is not permission to
+auto-accept output.
+
+* Scope
+Keep delegated tasks small and bounded. Give each task:
+
+- A clear goal and the files or Org sections it may touch.
+- Explicit constraints, including that Org in =docs/= is the source of
+  truth and Scheme under =lib/= and =tests/= is generated and must not
+  be hand-edited.
+- The expected output format: a concise summary of changes and any
+  remaining questions or limits.
+
+Do not ask an agent to invent modules or features not present in the
+repository. Planned modules in =docs/architecture.org= remain planned
+until their Org sources exist.
+
+* Verification
+Review output before accepting it. Verify generated changes with:
+
+#+begin_src shell
+make tangle
+make test
+#+end_src
+
+Check that the result matches the requested scope and that the
+contributor can explain the logic. Report any command that could not be
+run rather than claiming it passed.
