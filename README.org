@@ -10,15 +10,20 @@ The project is built using Literate Programming. The source of truth is the
 - [[file:docs/template.org][Template Module]]: Template manager and guides about template.
 - [[file:docs/plum.org][CLI Entry Point]]: The main executable.
 
-** Build & Install
-We use the /gnu Guila/ scheme implementation, so please install it, then follow these instructions:
+** Development checks
+
+The project targets GNU Guile 3.x and uses Org-mode files as its source
+of truth. The current checkout provides noninteractive tangling and
+test targets:
 
 #+begin_src shell
-% make build
-% make install PREFIX=$HOME/.local  # or what path you want.
+make tangle
+make test
 #+end_src
 
-And there you go! It's ready to use! For more information & hacking see docs please(If isn't there, Trust me... It's easy you can do that figure out that without docs.)
+These targets verify the current stream utility and minimal Org parser;
+a runnable site generator and build/install targets are not available
+yet. See the [[file:docs/architecture.org][architecture]] and [[file:docs/tests.org][test]] documents for details.
 
 ** Issues, Contributing and discussion
 
