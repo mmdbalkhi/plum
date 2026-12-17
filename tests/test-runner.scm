@@ -1,6 +1,7 @@
 ;;; Generated from docs/tests.org. Do not edit directly.
 (use-modules (srfi srfi-64))
 (use-modules (plum parser) (plum stream))
+(use-modules (plum html))
 
 (define runner (test-runner-simple))
 (test-runner-current runner)
@@ -47,6 +48,26 @@
     (diagnostics
      (diagnostic 3 1 "error" "malformed metadata directive")))
   (parse "#+TITLE: Ok\n\n#+BROKEN\nordinary text"))
+
+(test-equal "HTML renders headings and paragraph children"
+  "<h1>Title</h1>\n<p>Body</p>"
+  (render-document (parse "* Title\nBody")))
+
+(test-equal "HTML escapes all text markup characters"
+  "<p>&amp; &lt; &gt; &quot; &#39;</p>"
+  (render-document (parse "& < > \" '")))
+
+(test-equal "HTML rendering an empty parser result returns an empty fragment"
+  ""
+  (render-document (parse "")))
+
+(test-equal "HTML rendering a minimal AST ignores parser metadata"
+  "<p>Body</p>"
+  (render-document (parse "#+TITLE: Not emitted\nBody")))
+
+(test-equal "HTML clamps heading depths above six"
+  "<h1>Top</h1>\n<h6>Deep</h6>"
+  (render-document (parse "* Top\n******* Deep")))
 (test-end)
 
 (exit (if (zero? (test-runner-fail-count runner)) 0 1))
