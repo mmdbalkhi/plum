@@ -6,7 +6,7 @@ The project is built using Literate Programming. The source of truth is the
 [[file:docs/][docs/]] directory.
 
 - [[file:docs/parser.org][Parser Module]]: Converts Org text to an AST.
-- [[file:docs/render.org][Render Module]]: Converts the AST to HTML.
+- [[file:docs/html.org][HTML Renderer]]: Converts the AST to an HTML fragment.
 - [[file:docs/template.org][Template Module]]: Template manager and guides about template.
 - [[file:docs/plum.org][CLI Entry Point]]: The main executable.
 
