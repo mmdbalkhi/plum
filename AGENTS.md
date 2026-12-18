@@ -26,7 +26,7 @@ permission to auto-accept generated code or skip review.
 
 ## Current state
 
-The parser currently supports only the initial subset documented in
-`docs/parser.org`; remaining Org syntax and downstream modules are
-planned, not implemented. See `docs/architecture.org` for current and
-planned scope.
+The parser supports the initial Org subset documented in `docs/parser.org`.
+The HTML renderer, constrained template expander, site builder, sitemap, and
+RSS generators are implemented as documented in `docs/architecture.org`.
+Remaining Org syntax and the CLI are not implemented.

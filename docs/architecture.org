@@ -16,23 +16,33 @@ directly. Change the Org source, then re-tangle.
   directives, headings with hierarchy, paragraphs, and line-accurate
   diagnostics for malformed =#+= directives.
 - =docs/html.org= implements =(plum html)= as a pure renderer from the
-  parser result to an escaped HTML fragment. Metadata and diagnostics
-  are reserved for later layout/presentation work.
+  parser result to an escaped HTML fragment. The renderer ignores metadata
+  and diagnostics; the site layer interprets metadata, while diagnostics
+  presentation remains unimplemented.
+- =docs/template.org= implements =(plum template)= as a pure expander for
+  literal HTML and constrained ={{ ... }}= expressions. Expressions resolve
+  page/site data paths or explicitly supplied helper procedures; strings
+  are escaped, SXML is serialized as HTML, and only explicit =raw-html=
+  values bypass escaping.
+- =docs/site.org= implements =(plum site)=: it reads and validates a literal
+  project configuration, parses and renders published Org pages, applies URL
+  styles, copies static assets, safely cleans the output directory, and
+  returns normalized page records for downstream consumers.
+- =docs/feeds.org= implements pure sitemap and RSS 2.0 XML generators over
+  the published page records. The site builder writes enabled feed outputs
+  to validated paths without re-parsing source Org files.
+- =examples/basic/= demonstrates the config, content, template, static
+  assets, draft handling, and optional feed outputs working together.
 - =docs/tests.org= tangles SRFI-64 tests to =tests/test-runner.scm=.
 - The Makefile provides noninteractive =tangle= and =test= targets.
 
 Lists, inline markup, blocks, links, tables, planning syntax, and comments
-remain TODO. Templates, site generation, feeds, and the CLI remain
-outside the current implementation.
+remain TODO. Atom, richer RSS features, and the CLI remain outside the current
+implementation.
 
 * Planned downstream shape
-The downstream modules linked from =README.org= that remain planned:
-
-- Template (=docs/template.org=): template management and guidance.
-- CLI entry point (=docs/plum.org=): the main executable.
-
-Site generation and feeds are also outside the current implementation.
-Do not assume these modules exist or work until they are added and tested.
+The remaining planned component is the CLI entry point. There is no
+command-line executable or install target yet.
 
 * Build and verification
 The project targets GNU Guile 3.x. Verify APIs before using them.

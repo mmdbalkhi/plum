@@ -1,0 +1,8 @@
+#+TITLE: An unpublished draft
+#+DATE: 2026-06-03
+#+DESCRIPTION: This page is excluded from output and feeds.
+#+DRAFT: yes
+
+* Still being written
+
+This draft is not part of the published site.

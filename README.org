@@ -1,5 +1,7 @@
-#+title: Plum - A Static site generator based on Guila
-So this is the /Plum/, An /SSG/ that is minimal and kinda similar to /Pelican/ & /Hugo/ (And also other /SSGs/ ).
+#+title: Plum - A literate-first static site generator for GNU Guile
+Plum is a minimal, literate-first static site generator written in GNU
+Guile. Its initial Org parser and site-building pipeline are intentionally
+small.
 
 * Architecture
 The project is built using Literate Programming. The source of truth is the
@@ -7,8 +9,10 @@ The project is built using Literate Programming. The source of truth is the
 
 - [[file:docs/parser.org][Parser Module]]: Converts Org text to an AST.
 - [[file:docs/html.org][HTML Renderer]]: Converts the AST to an HTML fragment.
-- [[file:docs/template.org][Template Module]]: Template manager and guides about template.
-- [[file:docs/plum.org][CLI Entry Point]]: The main executable.
+- [[file:docs/template.org][Template Module]]: Expands HTML templates with constrained page/site expressions.
+- [[file:docs/site.org][Site Builder]]: Builds pages and copies static assets from a project directory.
+- [[file:docs/feeds.org][Feeds Module]]: Generates optional sitemap and RSS 2.0 files from published pages.
+- CLI entry point: planned; no command-line executable is available yet.
 
 ** Development checks
 
@@ -21,9 +25,44 @@ make tangle
 make test
 #+end_src
 
-These targets verify the current stream utility and minimal Org parser;
-a runnable site generator and build/install targets are not available
-yet. See the [[file:docs/architecture.org][architecture]] and [[file:docs/tests.org][test]] documents for details.
+These targets verify the stream utility, minimal Org parser, HTML
+renderer, template expander, site builder, and feed generators. There is
+not yet a CLI or build/install target. See the
+[[file:docs/architecture.org][architecture]] and [[file:docs/tests.org][test]] documents for details.
+
+** Building a site
+
+Create a project with a =content/= directory containing =.org= pages and
+optionally a =static/= directory. An optional =config.scm= is a literal
+Scheme alist; paths are relative to the project root. For example:
+
+#+begin_src scheme :tangle no
+((source-dir . "content")
+ (static-dir . "static")
+ (output-dir . "output")
+ (url-style . directory)
+ (base-url . "https://example.com")
+ (sitemap-enabled . #t)
+ (rss-enabled . #t)
+ (site-title . "Example site")
+ (site-description . "Example site updates"))
+#+end_src
+
+Until the CLI milestone is implemented, call the builder directly from Guile:
+
+#+begin_src shell
+guile -L lib -c '(use-modules (plum site)) (build-site "examples/basic")'
+#+end_src
+
+The builder creates a clean =output/= directory, writes published pages,
+copies static assets, optionally writes =sitemap.xml= and =feed.xml=, and
+returns normalized published-page records. Feed paths and the RSS item limit
+are configurable. See the [[file:docs/site.org][site builder]] and
+[[file:docs/feeds.org][feeds]] documentation for details.
+
+The runnable [[file:examples/basic/][basic example]] includes a config file, several
+Org pages (including a draft), an HTML template, and a static stylesheet.
+Running the command above builds it into =examples/basic/output/=.
 
 ** Issues, Contributing and discussion
 

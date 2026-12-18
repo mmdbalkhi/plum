@@ -26,7 +26,8 @@ The AST nodes supported by the current parser are:
 Rendering rules:
 
 - =metadata= is accepted as part of the parser result but deliberately not
-  emitted. Where metadata belongs is a later template/layout concern.
+  emitted. The site layer interprets metadata and supplies page fields to
+  the template.
 - =diagnostics= is accepted as part of the parser result but deliberately
   not emitted. Diagnostics presentation remains a TODO.
 - The output is a raw HTML fragment string, not SXML. It contains only
@@ -52,9 +53,8 @@ For example, a heading followed by a paragraph renders as:
 - **Other parser syntax:** add HTML rendering as the parser gains support
   for TODO keywords, tags, lists, inline markup, blocks, links, tables,
   footnotes, planning, timestamps, and comments.
-- **Metadata and template integration:** decide and implement metadata
-  placement in the later template/layout layer. =render-document= keeps
-  ignoring metadata until that layer exists.
+- **Metadata integration:** =render-document= deliberately ignores metadata;
+  the site layer selects page metadata and supplies it to the template.
 - **Diagnostics presentation:** decide how parser diagnostics are surfaced
   outside this fragment renderer.
 
