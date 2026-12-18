@@ -1,0 +1,523 @@
+#+title: Template expander
+#+INCLUDE: _header.org :only-contents t
+
+This document defines the =(plum template)= module for Milestone 3. It is a
+small, safe template expander: it scans a template string, copies plain HTML
+through unchanged, resolves simple data paths and explicitly supplied helper
+procedures from a context alist, and renders values as escaped text, raw HTML,
+or a small supported subset of SXML.
+
+* Contract
+=(render-template template context)= accepts a template string and a context
+alist and returns an HTML string.
+
+The context has exactly the shape:
+
+#+BEGIN_SRC text :tangle no
+((page . ALIST) (site . ALIST) (helpers . ALIST))
+#+END_SRC
+
+Each =ALIST= is a proper association list whose keys are symbols. Data paths
+look up symbols in =page= or =site=. Helper calls look up symbols in
+=helpers=. Missing sections or keys are errors, never empty strings.
+
+=(raw-html string)= validates that its argument is a string and returns an
+explicit raw-HTML marker value. A value produced by =raw-html= is inserted
+verbatim by =render-template=. Any other string is escaped.
+
+* Template grammar
+Plain text outside ={{...}}= is copied unchanged. Every ={{= must have a
+matching =}}=; an unclosed marker is an error.
+
+#+begin_example
+template   ::= (literal | marker)*
+marker     ::= "{{" expression "}}"
+expression ::= data-path | helper-call
+data-path  ::= root "." identifier ("." identifier)*
+root       ::= "page" | "site"
+helper-call ::= "helpers." identifier "(" arguments? ")"
+arguments  ::= data-path ("," data-path)*
+identifier ::= [A-Za-z][A-Za-z0-9_-]*
+#+end_example
+
+Whitespace around an expression and around comma-separated arguments is
+ignored; whitespace within a data path is not allowed. A data path requires
+at least one key after its root. Examples of valid markers:
+
+#+begin_example
+{{page.title}}
+{{site.author.name}}
+{{helpers.escape(page.title, site.suffix)}}
+{{helpers.now()}}
+#+end_example
+
+The expression parser is a hand-written scanner. It never uses Scheme =eval=,
+=read=, or any evaluator on template text. Paths are resolved only through the
+context alists. Only helpers explicitly present in the =helpers= alist can be
+called, and the entry must be a procedure; arguments are evaluated data paths
+and passed to that procedure with =apply=.
+
+* Output contract
+The value of an expression is rendered as follows:
+
+- A value satisfying =raw-html?= (created by =raw-html=) is inserted as-is.
+- Any other string is escaped: =&= to =&amp;=, =<= to =&lt;=, =>= to
+  =&gt;=, double quote to =&quot;=, and apostrophe to =&#39;=.
+- A supported SXML list is serialized as described below.
+- Any other result type, or malformed SXML, raises an error instead of being
+  ignored.
+
+* SXML subset and HTML serializer
+The serializer is implemented in this module; it does not use the probed
+Guile =(sxml simple)= serializer, which emits XML-style =<br />= and does not
+escape apostrophes.
+
+Supported SXML shapes are:
+
+#+begin_example
+(tag (@ (attr "value") ...) child ...)
+(tag child ...)                     ; attributes are optional
+"text"                              ; as an element child
+((tag ...) (tag ...) ...)           ; list of sibling SXML nodes
+#+end_example
+
+Attributes are rendered in their given order as double-quoted
+=name="value"= pairs. Text children and attribute values escape all five
+entities listed above. Tag and attribute names must be symbols whose names
+match =[A-Za-z][A-Za-z0-9_-]*=; invalid names are rejected to prevent markup
+injection. Attribute entries must be two-element lists with a symbol name and
+a string value.
+
+Void elements are:
+
+#+begin_example
+area base br col embed hr img input link meta param source track wbr
+#+end_example
+
+They render as a start tag only, with no closing tag, and reject any children.
+All non-void elements always render explicit closing tags. Sibling nodes and
+children are concatenated with no added whitespace. Empty sibling lists render
+as the empty string. Unsupported child values (numbers, symbols, booleans,
+vectors, procedures, and so on) and malformed SXML shapes are errors.
+
+* Errors and safety
+The module performs no filesystem, network, configuration, or environment I/O.
+It does not rewrite URLs and has no site, feed, or CLI behavior. All template
+input is parsed by the small scanner above; untrusted template text is never
+evaluated as Scheme code.
+
+Errors are raised with =error= for:
+
+- an unclosed ={{= marker;
+- an empty, malformed, or invalid template expression, identifier, or path;
+- a path root other than =page= or =site=;
+- malformed context or an ALIST entry, a missing section or key, or a missing
+  helper;
+- a helper entry that is not a procedure or a helper that raises an error;
+- an unsupported result type;
+- malformed SXML, an invalid tag or attribute name, an invalid attribute
+  entry, or children on a void element;
+- a non-string argument passed to =raw-html= or a non-string template.
+
+* Example
+With context:
+
+#+BEGIN_SRC scheme :tangle no
+((page . ((title . "A & B")
+          (body . "<p>Hi</p>")
+          (items . ((li "one") (li "two")))))
+ (site . ((name . "Plum")))
+ (helpers . ((upper . string-upcase)
+             (trusted . (lambda () (raw-html "<em>raw</em>"))))))
+#+END_SRC
+
+Then:
+
+#+BEGIN_SRC scheme :tangle no
+(render-template
+ "<h1>{{page.title}}</h1>{{page.body}}{{helpers.trusted()}}{{helpers.upper(site.name)}}"
+ context)
+#+END_SRC
+
+renders:
+
+#+BEGIN_SRC text :tangle no
+&lt;h1&gt;A &amp; B&lt;/h1&gt;<p>Hi</p><em>raw</em>PLUM
+#+END_SRC
+
+(Here the =<h1>= above is encoded for this Org document; the renderer copies
+plain template HTML unchanged.) An SXML value such as =(p "Hi")= renders as
+=<p>Hi</p>=, and =(br)= renders as =<br>=.
+
+* TODO limits
+- **Expressions:** no conditionals, loops, blocks, defaults, filters,
+  function calls other than top-level helpers, or nested helper calls.
+- **Template layout:** no inheritance, partials, includes, macros, or layout
+  composition.
+- **SXML:** only the documented element/attribute/string/sibling subset; no
+  comments, doctypes, processing instructions, CDATA, boolean attributes,
+  non-string attribute values, or tag/attribute name namespaces.
+- **Raw HTML:** =raw-html= is trusted caller output and is not sanitized or
+  escaped; templates must not pass untrusted text to it.
+- **Escaping:** only the five entities are escaped. Context and template
+  handling of encodings, URLs, and non-ASCII normalization remains out of
+  scope.
+- **Downstream:** metadata placement, site generation, feeds, config loading,
+  URL rewriting, and the CLI remain outside this module.
+
+* Implementation
+:PROPERTIES:
+:header-args:scheme: :exports both :tangle ../lib/plum/template.scm :mkdirp yes
+:END:
+
+#+BEGIN_SRC scheme
+;;; -*- lexical-binding: t; no-byte-compile: t -*-
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;; This file is the part of "Plum" project under the BSD-2-Clause License.    ;
+;;; Copyright (C) 2026 Komeil Parseh <komeilparseh@disroot.org> & Contributors.;
+;;;                                                                            ;
+;;; WARNING: This file is *automatically* generated by tangling an org file.   ;
+;;; DO NOT EDIT THIS FILE DIRECTLY. All changes must be made in the source file;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define-module (plum template)
+  #:use-module (srfi srfi-9)
+  #:export (render-template raw-html))
+
+(define-record-type <raw-html>
+  (make-raw-html value)
+  raw-html?
+  (value raw-html-value))
+
+(define (raw-html string)
+  (if (string? string)
+      (make-raw-html string)
+      (error "raw-html expects a string" string)))
+
+(define (ascii-letter? char)
+  (or (and (char>=? char #\a) (char<=? char #\z))
+      (and (char>=? char #\A) (char<=? char #\Z))))
+
+(define (ascii-digit? char)
+  (and (char>=? char #\0) (char<=? char #\9)))
+
+(define (identifier-start-char? char)
+  (ascii-letter? char))
+
+(define (identifier-char? char)
+  (or (ascii-letter? char)
+      (ascii-digit? char)
+      (char=? char #\_)
+      (char=? char #\-)))
+
+(define (expression-space? char)
+  (or (char=? char #\space)
+      (char=? char #\tab)
+      (char=? char #\newline)
+      (char=? char #\return)))
+
+(define (trim-expression text)
+  (let ((length (string-length text)))
+    (let find-start ((start 0))
+      (if (and (< start length)
+               (expression-space? (string-ref text start)))
+          (find-start (+ start 1))
+          (let find-end ((end length))
+            (if (and (> end start)
+                     (expression-space? (string-ref text (- end 1))))
+                (find-end (- end 1))
+                (substring text start end)))))))
+
+(define (valid-identifier? text)
+  (let ((length (string-length text)))
+    (and (> length 0)
+         (identifier-start-char? (string-ref text 0))
+         (let loop ((index 1))
+           (or (= index length)
+               (and (identifier-char? (string-ref text index))
+                    (loop (+ index 1))))))))
+
+(define (escape-html text)
+  (let ((length (string-length text)))
+    (let loop ((index 0) (parts '()))
+      (if (= index length)
+          (apply string-append (reverse parts))
+          (let ((char (string-ref text index)))
+            (loop (+ index 1)
+                  (cons (cond
+                         ((char=? char #\&) "&amp;")
+                         ((char=? char #\<) "&lt;")
+                         ((char=? char #\>) "&gt;")
+                         ((char=? char #\") "&quot;")
+                         ((char=? char #\') "&#39;")
+                         (else (string char)))
+                        parts)))))))
+
+(define (proper-alist? value)
+  (and (list? value)
+       (let loop ((rest value))
+         (or (null? rest)
+             (and (pair? (car rest))
+                  (loop (cdr rest)))))))
+
+(define (alist-entry alist key description)
+  (if (not (proper-alist? alist))
+      (error "malformed alist" description))
+  (let loop ((rest alist))
+    (if (null? rest)
+        (error "missing template key" description key)
+        (let ((entry (car rest)))
+          (if (eq? (car entry) key)
+              (cdr entry)
+              (loop (cdr rest)))))))
+
+(define (context-section context section)
+  (if (not (proper-alist? context))
+      (error "template context must be an alist" context))
+  (alist-entry context section "template context"))
+
+(define (validate-data-path path)
+  (if (or (< (length path) 2)
+          (not (memq (car path) '(page site))))
+      (error "invalid template data path" path))
+  path)
+
+(define (parse-path text)
+  (let ((length (string-length text)))
+    (if (zero? length)
+        (error "empty template path"))
+    (let loop ((start 0) (parts '()))
+      (let find ((index start))
+        (cond
+         ((= index length)
+          (let ((part (substring text start length)))
+            (if (not (valid-identifier? part))
+                (error "invalid template path segment" part))
+            (validate-data-path
+             (reverse (cons (string->symbol part) parts)))))
+         ((char=? (string-ref text index) #\.)
+          (let ((part (substring text start index)))
+            (if (not (valid-identifier? part))
+                (error "invalid template path segment" part))
+            (loop (+ index 1)
+                  (cons (string->symbol part) parts))))
+         (else
+          (find (+ index 1))))))))
+
+(define (scan-identifier text start)
+  (let ((length (string-length text)))
+    (if (or (>= start length)
+            (not (identifier-start-char? (string-ref text start))))
+        (error "invalid template identifier" text start))
+    (let loop ((index (+ start 1)))
+      (if (and (< index length)
+               (identifier-char? (string-ref text index)))
+          (loop (+ index 1))
+          index))))
+
+(define (parse-helper-arguments text start helper-name)
+  (let ((length (string-length text)))
+    (if (>= start length)
+        (error "unterminated template helper call" text))
+    (if (char=? (string-ref text start) #\))
+        (begin
+          (if (not (= (+ start 1) length))
+              (error "unexpected characters after template helper call" text))
+          (list 'helper helper-name '()))
+        (let loop ((index start) (args '()))
+          (let find ((end index))
+            (if (>= end length)
+                (error "unterminated template helper call" text)
+                (let ((char (string-ref text end)))
+                  (cond
+                   ((or (char=? char #\,) (char=? char #\)))
+                    (let* ((path (parse-path
+                                  (trim-expression
+                                   (substring text index end))))
+                           (args (cons path args)))
+                      (if (char=? char #\))
+                          (begin
+                            (if (not (= (+ end 1) length))
+                                (error "unexpected characters after template helper call"
+                                       text))
+                            (list 'helper helper-name (reverse args)))
+                          (begin
+                            (if (>= (+ end 1) length)
+                                (error "unterminated template helper call" text))
+                            (loop (+ end 1) args)))))
+                   (else
+                    (find (+ end 1)))))))))))
+
+(define (parse-expression text)
+  (let* ((text (trim-expression text))
+         (length (string-length text)))
+    (if (zero? length)
+        (error "empty template expression"))
+    (if (and (>= length 8)
+             (string=? (substring text 0 8) "helpers."))
+        (let* ((name-start 8)
+               (name-end (scan-identifier text name-start)))
+          (if (or (>= name-end length)
+                  (not (char=? (string-ref text name-end) #\()))
+              (error "malformed template helper call" text))
+          (parse-helper-arguments text (+ name-end 1)
+                                  (substring text name-start name-end)))
+        (parse-path text))))
+
+(define (resolve-data-path path context)
+  (let* ((section (car path))
+         (section-alist (context-section context section)))
+    (let loop ((remaining (cdr path)) (alist section-alist))
+      (if (null? remaining)
+          alist
+          (let ((value (alist-entry alist (car remaining)
+                                    (string-append "path "
+                                                   (symbol->string section)))))
+            (loop (cdr remaining) value))))))
+
+(define (evaluate-expression expression context)
+  (if (eq? (car expression) 'helper)
+      (let* ((name (string->symbol (cadr expression)))
+             (paths (caddr expression))
+             (helpers (context-section context 'helpers))
+             (helper (alist-entry helpers name "template helpers")))
+        (if (not (procedure? helper))
+            (error "template helper is not a procedure" name))
+        (apply helper
+               (map (lambda (path) (resolve-data-path path context)) paths)))
+      (resolve-data-path expression context)))
+
+(define void-elements
+  '("area" "base" "br" "col" "embed" "hr" "img" "input"
+    "link" "meta" "param" "source" "track" "wbr"))
+
+(define (valid-markup-name? text)
+  (valid-identifier? text))
+
+(define (render-attributes attr-block)
+  (if (or (not (list? attr-block))
+          (null? attr-block)
+          (not (eq? (car attr-block) '@)))
+      (error "malformed SXML attributes" attr-block))
+  (let loop ((rest (cdr attr-block)) (parts '()))
+    (if (null? rest)
+        (apply string-append (reverse parts))
+        (let ((attr (car rest)))
+          (if (or (not (list? attr))
+                  (not (= (length attr) 2))
+                  (not (symbol? (car attr)))
+                  (not (string? (cadr attr))))
+              (error "malformed SXML attribute" attr))
+          (let ((name (symbol->string (car attr))))
+            (if (not (valid-markup-name? name))
+                (error "invalid SXML attribute name" name))
+            (loop (cdr rest)
+                  (cons (string-append " " name "=\""
+                                       (escape-html (cadr attr)) "\"")
+                        parts)))))))
+
+(define (render-sxml-children children)
+  (let loop ((rest children) (parts '()))
+    (if (null? rest)
+        (apply string-append (reverse parts))
+        (loop (cdr rest)
+              (cons (render-sxml-child (car rest)) parts)))))
+
+(define (render-sxml-child child)
+  (cond
+   ((string? child) (escape-html child))
+   ((list? child) (render-sxml-list child))
+   (else (error "unsupported SXML child" child))))
+
+(define (render-element node)
+  (if (or (not (list? node))
+          (null? node)
+          (not (symbol? (car node))))
+      (error "malformed SXML element" node))
+  (let* ((tag-name (symbol->string (car node))))
+    (if (not (valid-markup-name? tag-name))
+        (error "invalid SXML tag name" tag-name))
+    (let* ((rest (cdr node))
+           (has-attrs? (and (pair? rest)
+                            (pair? (car rest))
+                            (eq? (car (car rest)) '@)))
+           (attr-block (if has-attrs? (car rest) '(@)))
+           (children (if has-attrs? (cdr rest) rest))
+           (attrs (render-attributes attr-block))
+           (void? (member (string-downcase tag-name) void-elements)))
+      (if void?
+          (begin
+            (if (not (null? children))
+                (error "void HTML element must not have children" tag-name))
+            (string-append "<" tag-name attrs ">"))
+          (string-append "<" tag-name attrs ">"
+                         (render-sxml-children children)
+                         "</" tag-name ">")))))
+
+(define (render-sxml-list value)
+  (cond
+   ((null? value) "")
+   ((symbol? (car value)) (render-element value))
+   ((list? (car value))
+    (let loop ((rest value) (parts '()))
+      (if (null? rest)
+          (apply string-append (reverse parts))
+          (let ((node (car rest)))
+            (if (and (list? node)
+                     (pair? node)
+                     (symbol? (car node)))
+                (loop (cdr rest)
+                      (cons (render-element node) parts))
+                (error "malformed SXML sibling list" node))))))
+   (else (error "malformed SXML" value))))
+
+(define (render-value value)
+  (cond
+   ((raw-html? value) (raw-html-value value))
+   ((string? value) (escape-html value))
+   ((list? value) (render-sxml-list value))
+   (else (error "unsupported template result" value))))
+
+(define (find-marker-open text start)
+  (let ((length (string-length text)))
+    (let loop ((index start))
+      (cond
+       ((>= index (- length 1)) #f)
+       ((and (char=? (string-ref text index) #\{)
+             (char=? (string-ref text (+ index 1)) #\{))
+        index)
+       (else (loop (+ index 1)))))))
+
+(define (find-marker-close text start)
+  (let ((length (string-length text)))
+    (let loop ((index start))
+      (cond
+       ((>= index (- length 1)) #f)
+       ((and (char=? (string-ref text index) #\})
+             (char=? (string-ref text (+ index 1)) #\}))
+        index)
+       (else (loop (+ index 1)))))))
+
+(define (render-template template context)
+  (if (not (string? template))
+      (error "render-template expects a template string" template))
+  (if (not (proper-alist? context))
+      (error "template context must be an alist" context))
+  (let ((length (string-length template)))
+    (let loop ((position 0) (parts '()))
+      (let ((open (find-marker-open template position)))
+        (if (not open)
+            (apply string-append
+                   (reverse (cons (substring template position length)
+                                  parts)))
+            (let ((close (find-marker-close template (+ open 2))))
+              (if (not close)
+                  (error "unterminated template marker" template open))
+              (let* ((literal (substring template position open))
+                     (expression-text (substring template (+ open 2) close))
+                     (expression (parse-expression expression-text))
+                     (rendered (render-value
+                                (evaluate-expression expression context))))
+                (loop (+ close 2)
+                      (cons rendered (cons literal parts))))))))))
+#+END_SRC

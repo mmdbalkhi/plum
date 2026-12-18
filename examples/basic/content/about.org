@@ -1,0 +1,9 @@
+#+TITLE: About this example
+#+DATE: 2026-05-01
+#+DESCRIPTION: How this small Plum example is organized.
+
+* The project layout
+
+Page content lives in the content directory, the shared page template is in
+the templates directory, and files copied without rendering live in the
+static directory.

@@ -1,0 +1,416 @@
+#+title: Feeds
+#+INCLUDE: _header.org :only-contents t
+
+This document defines the Milestone 5 contract and design for the
+=(plum feeds)= module. It generates sitemap and RSS 2.0 XML text from the
+normalized site configuration and the published page records returned by
+=(plum site)=. It does not read Org files, parse Org syntax, or perform any
+filesystem I/O.
+
+* Module contract
+The module is strictly =(plum feeds)= and exports =generate-sitemap= and
+=generate-rss=.
+
+- =(generate-sitemap config pages)= returns =#f= when =sitemap-enabled= is
+  =#f=; otherwise it returns the sitemap XML text as a string.
+- =(generate-rss config pages)= returns =#f= when =rss-enabled= is =#f=;
+  otherwise it returns the RSS 2.0 XML text as a string.
+- Both procedures accept the normalized config alist from =(plum site)= and
+  the list of published page records returned by =build-site=. They are pure:
+  they never read or re-parse Org files, never open configuration files, and
+  never read or write the filesystem.
+- Site integration is responsible for writing the returned text to the
+  configured output path. The generators do not use =sitemap-path= or
+  =rss-path= for I/O.
+- A disabled generator returns =#f= before generating XML. When enabled, XML
+  output is a string ending in a newline.
+- Invalid dates never raise an error. They are ignored as described below.
+
+* Normalized config
+The normalized config alist uses these keys:
+
+| Key              | Type                    | Used by             | Notes                                          |
+|------------------+-------------------------+---------------------+------------------------------------------------|
+| =sitemap-enabled=  | boolean                 | =generate-sitemap=    | =#f= returns =#f=.                               |
+| =sitemap-path=     | safe relative path      | site integration    | Not read by the generator; site writes there.  |
+| =rss-enabled=      | boolean                 | =generate-rss=        | =#f= returns =#f=.                               |
+| =rss-path=         | safe relative path      | site integration    | Not read by the generator; site writes there.  |
+| =rss-limit=        | positive exact integer  | =generate-rss=        | Maximum number of items; must be at least 1.   |
+| =site-title=       | string                  | =generate-rss=        | RSS channel =<title>=.                           |
+| =site-description= | string                  | =generate-rss=        | RSS channel =<description>=.                     |
+| =base-url=         | string                  | =generate-rss=        | RSS channel =<link>=.                            |
+
+The module expects already normalized values. =sitemap-path= and =rss-path=
+are safe relative output paths validated by =(plum site)=; the feed
+generators do not revalidate or use them. The generator validates the
+configuration keys it actually uses: missing keys or values of the wrong type
+raise an error. =rss-limit= must satisfy =exact-integer?= and be greater than
+zero.
+
+* Page records
+Each page is a published record alist from =build-site=, keyed by symbols.
+The generators use these keys:
+
+- =canonical-url=: required string. Used as sitemap =<loc>= and RSS item
+  =<link>=.
+- =date=: optional page date. Only strict ISO =YYYY-MM-DD= strings with a
+  valid Gregorian calendar date are supported; anything else is ignored.
+  The value may be =#f= or absent.
+- =title=: required string for RSS items. Used as RSS item =<title>=.
+- =description=: optional string for RSS items. =#f= or an absent value is
+  emitted as an empty =<description></description>=.
+
+Other page record keys are ignored. =draft?= is not inspected because callers
+supply only published records; draft filtering belongs to =(plum site)=.
+
+* Date handling
+Only strict =YYYY-MM-DD= dates are supported. A supported date has exactly
+ten ASCII characters: four digits, =-=, two digits, =-=, two digits. The year
+must be in the range =0001= through =9999=, and the month and day must form a
+real Gregorian calendar date, including leap-year rules. For example,
+=2024-02-29= is valid, while =2023-02-29=, =2026-04-31=, =2026-13-01=,
+=2026-1-01=, and =2026-12-18T00:00:00Z= are invalid.
+
+Validation is done before using SRFI-19 because =make-date= accepts
+out-of-range dates without normalizing or rejecting them. Valid dates are
+converted to UTC midnight with the verified GNU Guile 3 / SRFI-19 procedures
+=make-date=, =date->time-utc=, =time-utc->date=, and =date->string=. RSS
+=pubDate= uses RFC 822 format with the =GMT= zone, for example
+=Sat, 18 Dec 2026 00:00:00 GMT=.
+
+Other date forms are TODO and currently ignored: Org active and inactive
+timestamps such as =<2026-12-18 Fri>= or =[2026-12-18 Fri]=, timestamps with a
+time or timezone, ranges, ISO date-time strings, partial dates, and any
+non-string value. On sitemap pages the page is still emitted without
+=<lastmod>=; on RSS pages the page is omitted entirely.
+
+* XML escaping
+All interpolated values are escaped as XML text using the five standard
+entities: =&= to =&amp;=, =<= to =&lt;=, =>= to =&gt;=, double quote to
+=&quot;=, and apostrophe to =&apos;=. The same escaping helper is used for
+element text and any XML attribute values.
+
+* Sitemap output
+When enabled, =generate-sitemap= emits one =<url>= for every supplied page,
+preserving the supplied page order. Each =<url>= contains =<loc>= with the
+page's =canonical-url=. A =<lastmod>= element is included only when the page
+=date= is a valid strict ISO date, and its text is the original date string.
+The exact shape is:
+
+#+BEGIN_SRC text :tangle no
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://example.com/post/</loc>
+    <lastmod>2026-12-18</lastmod>
+  </url>
+</urlset>
+#+END_SRC
+
+With no pages, the result contains only the declaration and the empty
+=<urlset>= element. A page with an invalid or missing date emits its =<url>=
+and =<loc>= without a =<lastmod>= line.
+
+* RSS 2.0 output
+When enabled, =generate-rss= emits an RSS 2.0 channel. The channel =<title>=,
+=<link>=, and =<description>= come from =site-title=, =base-url=, and
+=site-description= respectively. Only pages with valid strict ISO dates are
+included. Included pages are sorted newest first by date; equal dates keep
+the supplied order. After sorting, at most =rss-limit= items are emitted.
+
+Each item contains =<title>= from the page title, =<link>= from the page
+=canonical-url=, =<description>= from the page description (or empty when
+=#f=), and =<pubDate>= formatted as UTC RFC 822. The exact shape is:
+
+#+BEGIN_SRC text :tangle no
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Plum Site</title>
+    <link>https://example.com</link>
+    <description>Site description</description>
+    <item>
+      <title>Post title</title>
+      <link>https://example.com/post/</link>
+      <description>Post description</description>
+      <pubDate>Fri, 18 Dec 2026 00:00:00 GMT</pubDate>
+    </item>
+  </channel>
+</rss>
+#+END_SRC
+
+If no supplied page has a valid date, the channel is emitted with no items.
+An enabled feed never returns an empty string; an empty feed still contains the
+XML declaration and root element.
+
+* Errors and safety boundaries
+The module performs no filesystem, network, configuration-file, or environment
+I/O. It never uses =eval=, =read=, or the Org parser. All page data comes from
+the supplied page records.
+
+Errors are raised with =error= for:
+
+- a config that is not a proper alist or a missing required config key;
+- =sitemap-enabled= or =rss-enabled= that is not a boolean;
+- =site-title=, =site-description=, or =base-url= that is not a string;
+- =rss-limit= that is not a positive exact integer;
+- a pages value that is not a list, or a page record that is not a proper
+  alist;
+- a page missing a required string field (=canonical-url=, or =title= for
+  RSS), or a non-string, non-=#f= =description=.
+
+* TODO and limitations
+- **Other date forms:** Org timestamps with day names, inactive timestamps,
+  timestamps with times or timezones, date ranges, ISO date-times, partial
+  dates, and years outside =0001= through =9999= are ignored. Add support only
+  if the site metadata contract later standardizes one of these forms.
+- **Feed features:** Atom, RSS extensions such as =content:encoded=,
+  categories, authors, and images, item =<guid>=, comments, and feed discovery
+  links are not implemented.
+- **Site integration:** =(plum site)= validates feed output paths, checks
+  collisions before cleaning, and writes enabled feed text below =output-dir=.
+- **Descriptions:** page descriptions are emitted as escaped text only; HTML
+  sanitization or CDATA output is not implemented.
+- **Encoding:** output declares UTF-8, but Unicode normalization and
+  character-encoding validation are not performed.
+
+* Implementation
+:PROPERTIES:
+:header-args:scheme: :exports both :tangle ../lib/plum/feeds.scm :mkdirp yes
+:END:
+
+#+BEGIN_SRC scheme
+;;; -*- lexical-binding: t; no-byte-compile: t -*-
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;; This file is the part of "Plum" project under the BSD-2-Clause License.    ;
+;;; Copyright (C) 2026 Komeil Parseh <komeilparseh@disroot.org> & Contributors.;
+;;;                                                                            ;
+;;; WARNING: This file is *automatically* generated by tangling an org file.   ;
+;;; DO NOT EDIT THIS FILE DIRECTLY. All changes must be made in the source file;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+(define-module (plum feeds)
+  #:use-module (srfi srfi-19)
+  #:export (generate-sitemap generate-rss))
+
+(define (proper-alist? value)
+  (and (list? value)
+       (let loop ((rest value))
+         (or (null? rest)
+             (and (pair? (car rest))
+                  (symbol? (caar rest))
+                  (loop (cdr rest)))))))
+
+(define (config-ref config key)
+  (if (not (proper-alist? config))
+      (error "feeds config must be a proper alist" config))
+  (let ((entry (assq key config)))
+    (if entry
+        (cdr entry)
+        (error "missing feeds config key" key))))
+
+(define (config-boolean config key)
+  (let ((value (config-ref config key)))
+    (if (boolean? value)
+        value
+        (error "feeds config key must be a boolean" key value))))
+
+(define (config-string config key)
+  (let ((value (config-ref config key)))
+    (if (string? value)
+        value
+        (error "feeds config key must be a string" key value))))
+
+(define (config-positive-integer config key)
+  (let ((value (config-ref config key)))
+    (if (and (exact-integer? value) (> value 0))
+        value
+        (error "feeds config key must be a positive integer" key value))))
+
+(define (page-field page key)
+  (if (not (proper-alist? page))
+      (error "feed page record must be a proper alist" page))
+  (let ((entry (assq key page)))
+    (if entry (cdr entry) #f)))
+
+(define (page-string page key)
+  (let ((value (page-field page key)))
+    (if (string? value)
+        value
+        (error "feed page field must be a string" key value))))
+
+(define (page-optional-string page key)
+  (let ((value (page-field page key)))
+    (cond
+     ((not value) "")
+     ((string? value) value)
+     (else (error "feed page field must be a string or #f" key value)))))
+
+(define (escape-xml text)
+  (if (not (string? text))
+      (error "XML text must be a string" text))
+  (let ((length (string-length text)))
+    (let loop ((index 0) (parts '()))
+      (if (= index length)
+          (apply string-append (reverse parts))
+          (let ((char (string-ref text index)))
+            (loop (+ index 1)
+                  (cons (cond
+                         ((char=? char #\&) "&amp;")
+                         ((char=? char #\<) "&lt;")
+                         ((char=? char #\>) "&gt;")
+                         ((char=? char #\") "&quot;")
+                         ((char=? char #\') "&apos;")
+                         (else (string char)))
+                        parts)))))))
+
+(define (ascii-digit? char)
+  (and (char>=? char #\0) (char<=? char #\9)))
+
+(define (parse-digits text start end)
+  (let loop ((index start) (value 0))
+    (if (= index end)
+        value
+        (loop (+ index 1)
+              (+ (* value 10)
+                 (- (char->integer (string-ref text index))
+                    (char->integer #\0)))))))
+
+(define (leap-year? year)
+  (and (= (modulo year 4) 0)
+       (or (not (= (modulo year 100) 0))
+           (= (modulo year 400) 0))))
+
+(define (days-in-month year month)
+  (case month
+    ((1 3 5 7 8 10 12) 31)
+    ((4 6 9 11) 30)
+    ((2) (if (leap-year? year) 29 28))
+    (else 0)))
+
+(define (iso-date-parts date)
+  (and (string? date)
+       (= (string-length date) 10)
+       (char=? (string-ref date 4) #\-)
+       (char=? (string-ref date 7) #\-)
+       (let loop ((indexes '(0 1 2 3 5 6 8 9)))
+         (or (null? indexes)
+             (and (ascii-digit? (string-ref date (car indexes)))
+                  (loop (cdr indexes)))))
+       (let* ((year (parse-digits date 0 4))
+              (month (parse-digits date 5 7))
+              (day (parse-digits date 8 10)))
+         (and (>= year 1)
+              (<= month 12)
+              (>= month 1)
+              (<= day (days-in-month year month))
+              (>= day 1)
+              (list year month day)))))
+
+(define (iso-date->pub-date parts)
+  (let* ((date (make-date 0 0 0 0
+                          (caddr parts)
+                          (cadr parts)
+                          (car parts)
+                          0))
+         (utc (time-utc->date (date->time-utc date) 0)))
+    (date->string utc "~a, ~d ~b ~Y ~H:~M:~S GMT")))
+
+(define (sitemap-entry page)
+  (let* ((loc (page-string page 'canonical-url))
+         (date (page-field page 'date))
+         (lastmod (if (iso-date-parts date)
+                      (string-append "    <lastmod>"
+                                     (escape-xml date)
+                                     "</lastmod>\n")
+                      "")))
+    (string-append
+     "  <url>\n"
+     "    <loc>" (escape-xml loc) "</loc>\n"
+     lastmod
+     "  </url>\n")))
+
+(define (generate-sitemap config pages)
+  (if (not (config-boolean config 'sitemap-enabled))
+      #f
+      (if (not (list? pages))
+          (error "feed pages must be a list" pages)
+          (string-append
+           "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+           "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n"
+           (apply string-append (map sitemap-entry pages))
+           "</urlset>\n"))))
+
+(define (rss-candidate page)
+  (let* ((date (page-field page 'date))
+         (parts (iso-date-parts date)))
+    (and parts (list date parts page))))
+
+(define (sort-rss-candidates candidates)
+  (define (insert candidate sorted)
+    (if (null? sorted)
+        (list candidate)
+        (if (string>? (car candidate) (car (car sorted)))
+            (cons candidate sorted)
+            (cons (car sorted) (insert candidate (cdr sorted))))))
+  (let loop ((rest candidates) (sorted '()))
+    (if (null? rest)
+        sorted
+        (loop (cdr rest) (insert (car rest) sorted)))))
+
+(define (take-items items limit)
+  (let loop ((rest items) (remaining limit) (result '()))
+    (if (or (null? rest) (= remaining 0))
+        (reverse result)
+        (loop (cdr rest)
+              (- remaining 1)
+              (cons (car rest) result)))))
+
+(define (rss-item candidate)
+  (let* ((parts (cadr candidate))
+         (page (caddr candidate))
+         (title (page-string page 'title))
+         (link (page-string page 'canonical-url))
+         (description (page-optional-string page 'description))
+         (pub-date (iso-date->pub-date parts)))
+    (string-append
+     "    <item>\n"
+     "      <title>" (escape-xml title) "</title>\n"
+     "      <link>" (escape-xml link) "</link>\n"
+     "      <description>" (escape-xml description) "</description>\n"
+     "      <pubDate>" (escape-xml pub-date) "</pubDate>\n"
+     "    </item>\n")))
+
+(define (generate-rss config pages)
+  (if (not (config-boolean config 'rss-enabled))
+      #f
+      (begin
+        (if (not (list? pages))
+            (error "feed pages must be a list" pages))
+        (let ((site-title (config-string config 'site-title))
+              (site-description (config-string config 'site-description))
+              (base-url (config-string config 'base-url))
+              (limit (config-positive-integer config 'rss-limit)))
+          (let* ((candidates
+                  (let loop ((rest pages) (found '()))
+                    (if (null? rest)
+                        (reverse found)
+                        (let ((candidate (rss-candidate (car rest))))
+                          (loop (cdr rest)
+                                (if candidate
+                                    (cons candidate found)
+                                    found))))))
+                 (selected
+                  (take-items (sort-rss-candidates candidates) limit)))
+            (string-append
+             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+             "<rss version=\"2.0\">\n"
+             "  <channel>\n"
+             "    <title>" (escape-xml site-title) "</title>\n"
+             "    <link>" (escape-xml base-url) "</link>\n"
+             "    <description>" (escape-xml site-description)
+             "</description>\n"
+             (apply string-append (map rss-item selected))
+             "  </channel>\n"
+             "</rss>\n"))))))
+#+END_SRC

@@ -17,8 +17,8 @@ Keep delegated tasks small and bounded. Give each task:
   remaining questions or limits.
 
 Do not ask an agent to invent modules or features not present in the
-repository. Planned modules in =docs/architecture.org= remain planned
-until their Org sources exist.
+repository. Check =docs/architecture.org= and the relevant Org source to
+distinguish implemented modules from the remaining planned work.
 
 * Verification
 Review output before accepting it. Verify generated changes with:

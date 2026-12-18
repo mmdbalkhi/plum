@@ -1,0 +1,8 @@
+#+TITLE: Welcome to Plum
+#+DATE: 2026-06-02
+#+DESCRIPTION: A small example site built with Plum.
+
+* A literate-first static site generator
+
+This example shows a few Org pages, a shared HTML template, static CSS,
+and optional sitemap and RSS output.

@@ -1,0 +1,7 @@
+#+TITLE: A first note
+#+DATE: 2026-05-20
+#+DESCRIPTION: A dated page included in the RSS feed.
+
+* A dated note
+
+The RSS feed orders dated published pages from newest to oldest.
